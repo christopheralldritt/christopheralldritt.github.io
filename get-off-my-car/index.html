@@ -374,7 +374,7 @@ function vo(p,txt,pr=0,o={}){if(!AC||muted||!vox||AC.state!=='running')return;co
  else if(p.x!=null&&!o.near){const dx=p.x-me.x,dz=p.z-me.z,d=Math.hypot(dx,dz)||1,y=me.car?me.car.h+me.look:me.yaw;v=clamp(1.12-d/32,0,1)**1.4;pan=clamp((dx*Math.cos(y)-dz*Math.sin(y))/d,-1,1)*.8;if(me.car){hz=p.k==='octo'?5200:2600;v*=1.15}if(p.k==='octo')v=Math.min(1.1,v*1.3);if(v<.03)return}
  if(o.pan!=null)pan=o.pan;f.frequency.value=hz;g.gain.value=v*.95;const q=(p.vr||1);s.playbackRate.value=q;let len=e[1]/q;if(FALL.has(txt)){s.playbackRate.setValueAtTime(q*1.12,n);s.playbackRate.linearRampToValueAtTime(q*.6,n+e[1]*1.5);g.gain.setValueAtTime(v*.95,n);g.gain.linearRampToValueAtTime(v*.3,n+e[1]*1.4);len=e[1]*1.4}
  s.connect(f);f.connect(g);if(AC.createStereoPanner){const w=AC.createStereoPanner();w.pan.value=pan;g.connect(w);w.connect(BUS)}else g.connect(BUS);if(p.k==='octo'&&crowd){try{crowd.g.gain.setTargetAtTime(0,n,.03)}catch(x){}}if(p.k==='octo')for(const[d,q]of[[.09,.18],[.19,.1]]){const D=AC.createDelay(.5),a=AC.createGain();D.delayTime.value=d;a.gain.value=q;g.connect(D);D.connect(a);a.connect(BUS)}s.start(n+(o.wait||0),e[0],e[1]);talk.push({p,pr,s,end:n+(o.wait||0)+len})}
-const hush2=()=>{for(const t of talk)try{t.s.stop()}catch(e){}talk=[];try{crowd?.stop()}catch(e){}crowd=null};
+const hush2=()=>{hornStop();for(const t of talk)try{t.s.stop()}catch(e){}talk=[];try{crowd?.stop()}catch(e){}crowd=null};
 /* the octopus travels with an invisible crowd */
 let crowd=null;function chant(txt,v=.8){const e=LINES.crew?.[txt];if(!e||!AC||muted||!vox||talk.some(t=>t.end>AC.currentTime&&t.pr>0))return;const s=AC.createBufferSource(),g=AC.createGain();s.buffer=vox;g.gain.value=v;s.connect(g);g.connect(BUS);s.start(0,e[0],e[1]);crowd=s;s.g=g;if(sayT<=0)say(`Crowd: “${txt}”`,1.2)}
 
@@ -434,7 +434,7 @@ function reset(i=lvl){lvl=i;L=LEVELS[i];FACE=L.beige?BEIGE:FACES;setTime(L.time)
  Object.assign(me,{x:3.7,z:56,car:null,look:0,pitch:-.03,yaw:0,v:0,vx:0,vz:0,y:0,idle:0,steer:0,acc:0,lat:0});G={n:0,wait:0,pat:100,yank:0,ammo:TUNE.shirts,rl:0,fg:0,honk:0,time:0,given:0,got:{},lost:0,spawn:L.foot?2.5:0,last:L.pests[0],start:0,safe:0,left:L.limit||0};
  zone.x=zone.z=1e6;if(L.foot){inside.visible=false;makeCar(5.65,20,0,L.car,'start')}else enter(makeCar(3.7,56,0,L.car,'start'),true);setGoal(0);stream(true)}
 function enter(c,quiet){me.car=c;c.m.visible=false;c.keep=true;me.x=c.x;me.z=c.z;me.look=quiet?0:wrap(me.yaw-c.h);me.v=0;G.start=quiet?0:.7;G.yank=0;cabin.geometry=inner[c.ci];inside.visible=true;ES.rpm=700;ES.gear=0;me.kerb=null;if(!quiet){hit('door',.6);hit('crank',.34,1.05,.2)}}
-function leave(forced){const c=me.car;if(!c)return;hit('door',forced?.7:.5,forced?.9:1);let[x,z]=toWorld(c,-2,.2);me.yaw=c.h+me.look;me.x=x;me.z=z;solid(me,.45);me.car=null;me.v=0;me.vx=me.vz=0;inside.visible=false;c.m.visible=true;c.m.position.set(c.x,gy(c.x,c.z),c.z);c.m.rotation.y=c.h;gone.add(c.id);
+function leave(forced){const c=me.car;if(!c)return;hornStop();hit('door',forced?.7:.5,forced?.9:1);let[x,z]=toWorld(c,-2,.2);me.yaw=c.h+me.look;me.x=x;me.z=z;solid(me,.45);me.car=null;me.v=0;me.vx=me.vz=0;inside.visible=false;c.m.visible=true;c.m.position.set(c.x,gy(c.x,c.z),c.z);c.m.rotation.y=c.h;gone.add(c.id);
  let thief=null;for(const s of['L','R','H']){const p=slots[s];if(!p)continue;slots[s]=null;p.slot=null;const[a,b]=toWorld(c,s==='R'?2:s==='L'?-2.6:0,s==='H'?-3.2:.8);p.x=a;p.z=b;p.st='stun';p.tm=1.6;if(!thief)thief=p}
  if(forced){G.pat-=14;G.lost++;G.safe=1.5;shake=1;me.pitch=.35;hit('bonk',.5,.8,.18);if(thief){hit('tire',.16,1.05,.5);G.last=thief.k;say(`${thief.t.name} yanked you out and took the car. Run!`,3.4);dropPest(thief);c.taken=true;c.v=3}else c.taken=true;for(const p of pests)if(Math.hypot(p.x-me.x,p.z-me.z)<9){p.st='stun';p.tm=Math.max(p.tm,1.3)}}
  G.yank=0}
@@ -443,7 +443,18 @@ function nearCar(){let b=null,d=1e9;for(const c of cars){if(c.taken||c.hp<=0||c=
 function ink(){hit('splat',.75);const b=$('ink');for(let i=0;i<4;i++){const e=document.createElement('div');let d='';for(let k=0;k<11;k++){const a=k/11*TAU,q=k%2?rnd(20,30):rnd(34,47);d+=`${k?'L':'M'}${50+Math.cos(a)*q} ${50+Math.sin(a)*q}`}
  e.innerHTML=`<svg viewBox="0 0 100 130" style="left:${[6,48,20,58][i]+rnd(-6,6)-5}%;top:${[18,22,44,40][i]+rnd(-5,5)}%;width:${rnd(26,44)}vmin"><path d="${d}Z" fill="#1a1030" stroke="#1a1030" stroke-width="14" stroke-linejoin="round"/><path d="M${rnd(38,46)} 60V${rnd(100,126)}M${rnd(56,64)} 60V${rnd(92,118)}" stroke="#1a1030" stroke-width="7" stroke-linecap="round"/></svg>`;
  const v=e.firstChild;b.append(v);requestAnimationFrame(()=>requestAnimationFrame(()=>v.style.transform='translateY(9vh) scaleY(1.15)'));setTimeout(()=>v.style.opacity=0,1700+i*250);setTimeout(()=>v.remove(),4400)}}
-function honk(){if(G.honk>0||mode!=='play')return;G.honk=TUNE.honkCd;shake=Math.max(shake,.3);if(me.car){beep(392,.5,'sawtooth',.09);beep(494,.5,'sawtooth',.09)}else beep(700,.4,'sawtooth',.1,500);
+/* a real dual-tone horn: two buzzing diaphragms a major third apart, through a brassy trumpet. It blares as long as you hold it */
+let hornN=null;
+function hornStart(){if(!AC||muted||hornN||!me.car)return;const n=AC.currentTime,D=1-Math.max(0,me.car.hp)/100,F=(t,f,q,g)=>{const b=AC.createBiquadFilter();b.type=t;b.frequency.value=f;if(q)b.Q.value=q;if(g!=null)b.gain.value=g;return b};
+ const out=AC.createGain(),sh=AC.createWaveShaper(),cu=new Float32Array(1025);for(let i=0;i<1025;i++){const x=(i/512-1)*4;cu[i]=Math.tanh(x)*.8+Math.sign(x)*Math.min(1,Math.abs(x)/3)*.2}sh.curve=cu;
+ const chain=[F('highpass',330,.8),F('peaking',1450,1.1,7),F('peaking',2700,1.6,8),F('peaking',4100,2.5,4),F('lowpass',6800,.7)];let p=sh;for(const c of chain){p.connect(c);p=c}p.connect(out);out.connect(BUS);
+ out.gain.setValueAtTime(0,n);out.gain.linearRampToValueAtTime(.42,n+.01);out.gain.setTargetAtTime(.34,n+.03,.06);
+ const oscs=[];for(const[f,g]of[[412,1],[497,.9]]){const base=f*(1-.07*D)*(1+(Math.random()-.5)*.006);for(const[t,k]of[['sawtooth',1],['square',.45]]){const o=AC.createOscillator(),a=AC.createGain();o.type=t;o.frequency.setValueAtTime(base*1.035,n);o.frequency.exponentialRampToValueAtTime(base,n+.045);a.gain.value=g*k*.7;o.connect(a);a.connect(sh);o.start(n);oscs.push(o)}}
+ /* a battered horn wheezes and warbles */
+ if(D>.4){const l=AC.createOscillator(),lg=AC.createGain();l.frequency.value=5+D*9;lg.gain.value=18*D;l.connect(lg);oscs.forEach(o=>lg.connect(o.frequency));l.start(n);oscs.push(l);const w=AC.createOscillator(),wg=AC.createGain();w.frequency.value=3+D*4;wg.gain.value=.12*D;w.connect(wg);wg.connect(out.gain);w.start(n);oscs.push(w)}
+ hornN={out,oscs,t0:n,cap:setTimeout(hornStop,2600)}}
+function hornStop(){const h=hornN;if(!h||!AC)return;hornN=null;clearTimeout(h.cap);const n=AC.currentTime,e=Math.max(n,h.t0+.24);h.out.gain.cancelScheduledValues(n);h.out.gain.setValueAtTime(h.out.gain.value,n);h.out.gain.setValueAtTime(h.out.gain.value,e);h.out.gain.linearRampToValueAtTime(0,e+.035);h.oscs.forEach(o=>{try{o.stop(e+.06)}catch(x){}})}
+function honk(){if(mode!=='play')return;if(me.car)hornStart();if(G.honk>0)return;G.honk=TUNE.honkCd;shake=Math.max(shake,.3);if(!me.car)beep(700,.4,'sawtooth',.1,500);
  for(const p of pests){if(p.slot){p.grip-=p.t.sticky?1.1:.45;if(p.t.sticky)hit('pop',.7);continue}if(p.st==='chase'&&Math.hypot(p.x-me.x,p.z-me.z)<TUNE.honkR){p.st='stun';p.tm=p.t.boss?1:2.4;bubble(p,pick(p.t.honk||['My EARS!','So rude!','Excuse me?!']))}}}
 function act(){if(mode!=='play')return;if(me.car){leave(false);return}const[c,d]=nearCar();if(c&&d<3.4)enter(c)}
 
@@ -592,9 +603,9 @@ const mv=e=>{if(mode!=='play')return;if(e.pointerType==='mouse'){look(clamp(e.mo
 const up=e=>{if(e.pointerType==='mouse')inp.fire=false;if(st&&e.pointerId===st.id)home();if(lk&&e.pointerId===lk.id){lk=null;inp.fire=false}};
 addEventListener('pointermove',mv);addEventListener('pointerup',up);addEventListener('pointercancel',up);
 $('fire').addEventListener('pointerdown',e=>{e.preventDefault();inp.fire=true;lk={id:e.pointerId,x:e.clientX,y:e.clientY};try{e.target.setPointerCapture(e.pointerId)}catch(_){}});
-$('honk').addEventListener('pointerdown',e=>{e.preventDefault();honk()});$('act').addEventListener('pointerdown',e=>{e.preventDefault();act()});
+$('honk').addEventListener('pointerdown',e=>{e.preventDefault();try{e.target.setPointerCapture(e.pointerId)}catch(_){}honk()});for(const ev of['pointerup','pointercancel','lostpointercapture'])$('honk').addEventListener(ev,hornStop);$('act').addEventListener('pointerdown',e=>{e.preventDefault();act()});
 addEventListener('keydown',e=>{if(mode!=='play'){if(mode==='pause'&&(e.code==='KeyP'||e.code==='Escape'))resume();return}if(/Arrow|Space/.test(e.code))e.preventDefault();inp.keys[e.code]=1;if(e.repeat)return;if(e.code==='Space')honk();if(e.code==='KeyE')act();if(e.code==='KeyF')inp.fire=true;if(e.code==='KeyP')pause()});
-addEventListener('keyup',e=>{inp.keys[e.code]=0;if(e.code==='KeyF')inp.fire=false});addEventListener('contextmenu',e=>e.preventDefault());
+addEventListener('keyup',e=>{inp.keys[e.code]=0;if(e.code==='Space')hornStop();if(e.code==='KeyF')inp.fire=false});addEventListener('contextmenu',e=>e.preventDefault());
 function pause(){if(mode!=='play')return;mode='pause';screen({t:'Paused',p:'They will wait. They have all day.',go:'Keep driving',fn:resume,how:1,b:[['Restart level',start],['All levels',title]]})}
 function resume(){mode='play';$('menu').hidden=true;$('hud').hidden=false}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});addEventListener('blur',()=>{inp.keys={};inp.fire=false});
@@ -605,7 +616,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)hush?.pause
 
 let last=0;function loop(t){requestAnimationFrame(loop);if(window.__hold)return;const dt=Math.min(.05,(t-last)/1000||.016);last=t;tick(dt);draw()}
 function tick(dt){if(mode==='play'){step(dt/2);if(mode==='play')step(dt/2);hudDt=dt;hud()}else if(mode==='menu'||mode==='party')idle(dt);if(mode!=='pause')view(dt)}
-title();tick(.016);window.__game={tick,draw,me,slots,inp,zone,get G(){return G},get mode(){return mode},get snd(){return{AC,BUS,hush,eng,ES,talk,vox,BANK,hit,crash,vo}},get pests(){return pests},get cars(){return cars},get L(){return L},makePest,leave,R,setGoal,brief,start,won,party,title};requestAnimationFrame(loop);
+title();tick(.016);window.__game={tick,draw,me,slots,inp,zone,get G(){return G},get mode(){return mode},get snd(){return{hornStart,hornStop,AC,BUS,hush,eng,ES,talk,vox,BANK,hit,crash,vo}},get pests(){return pests},get cars(){return cars},get L(){return L},makePest,leave,R,setGoal,brief,start,won,party,title};requestAnimationFrame(loop);
 }}
 </script>
 </body></html>
